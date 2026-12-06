@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffe9a8">
+<title>곰돌이랑 끝말잇기</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: linear-gradient(180deg, #ffe9a8 0%, #ffd3c4 55%, #c9e8ff 100%);
+    color: #4a3324;
+  }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center;
+    padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+  .screen.on { display: flex; }
+
+  /* 시작 화면 */
+  #home { justify-content: center; gap: 3vh; text-align: center; }
+  #home .bear { font-size: 26vmin; line-height: 1; animation: bob 2s ease-in-out infinite; }
+  #home h1 { margin: 0; font-size: 9vmin; letter-spacing: -1px; }
+  .bigbtn { border: 0; border-radius: 50%; width: 38vmin; height: 38vmin; font-size: 18vmin; line-height: 1;
+    background: #ff7a59; color: #fff; box-shadow: 0 1.6vmin 0 #d9573a, 0 3vmin 5vmin rgba(0,0,0,.2); }
+  .bigbtn:active { transform: translateY(1vmin); box-shadow: 0 .6vmin 0 #d9573a; }
+  .parent { font-size: 13px; line-height: 1.5; opacity: .75; max-width: 30em; }
+  .notice { display: none; background: #fff; border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.5; max-width: 30em; }
+  .notice button { margin-top: 8px; border: 0; border-radius: 10px; background: #4a7dff; color: #fff; font-size: 15px; padding: 9px 16px; }
+
+  /* 게임 화면 */
+  #top { width: 100%; display: flex; align-items: center; gap: 8px; }
+  #stars { flex: 1; font-size: 6.2vmin; letter-spacing: -.5vmin; white-space: nowrap; overflow: hidden; }
+  #stars .off { opacity: .22; filter: grayscale(1); }
+  .ibtn { border: 0; border-radius: 16px; width: 13vmin; height: 13vmin; max-width: 62px; max-height: 62px; font-size: 7vmin; line-height: 1;
+    background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.12); }
+  .ibtn:active { transform: translateY(3px); box-shadow: none; }
+
+  #trail { width: 100%; height: 9vmin; margin-top: 6px; display: flex; gap: 6px; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
+  #trail span { background: rgba(255,255,255,.65); border-radius: 999px; padding: 3px 10px; font-size: 4vmin; flex: none; }
+
+  #stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; min-height: 0; }
+  #who { font-size: 11vmin; line-height: 1; }
+  #card { background: #fff; border-radius: 8vmin; padding: 3vmin 7vmin 4vmin; text-align: center; min-width: 62vmin;
+    box-shadow: 0 2vmin 5vmin rgba(0,0,0,.12); }
+  #card.pop { animation: pop .35s ease-out; }
+  #pic { font-size: 27vmin; line-height: 1.15; }
+  #word { font-size: 12vmin; font-weight: 800; letter-spacing: 1px; }
+  #word b { color: #ff5a36; }
+  #need { font-size: 6vmin; font-weight: 700; background: #fff3; border-radius: 999px; padding: 4px 18px; }
+  #need b { font-size: 10vmin; color: #ff5a36; }
+
+  #hints { width: 100%; display: flex; gap: 10px; justify-content: center; min-height: 0; }
+  #hints button { border: 0; background: #fff; border-radius: 5vmin; padding: 1.5vmin 3vmin 2vmin; font-size: 13vmin; line-height: 1.15;
+    box-shadow: 0 5px 0 rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; color: inherit; font-family: inherit; }
+  #hints button small { font-size: 4.2vmin; font-weight: 700; }
+  #hints button:active { transform: translateY(4px); box-shadow: none; }
+
+  #bottom { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6vmin; padding-top: 1vh; }
+  #mic { border: 0; border-radius: 50%; width: 30vmin; height: 30vmin; font-size: 14vmin; line-height: 1;
+    background: #9aa3ad; color: #fff; box-shadow: 0 1.4vmin 0 rgba(0,0,0,.2); transition: background .2s; }
+  #mic.ready { background: #ff7a59; animation: nudge 1.2s ease-in-out infinite; }
+  #mic.listen { background: #e5294b; animation: pulse 1s ease-out infinite; }
+  #mic:active { transform: translateY(1vmin); }
+  #status { height: 7vmin; font-size: 5vmin; font-weight: 700; margin-top: 1vh; }
+
+  /* 이겼을 때 */
+  #win { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
+    background: rgba(255,244,200,.96); text-align: center; z-index: 5; }
+  #win.on { display: flex; }
+  #win .cup { font-size: 34vmin; line-height: 1; animation: bob 1.2s ease-in-out infinite; }
+  #win .msg { font-size: 9vmin; font-weight: 800; }
+  .conf { position: fixed; top: -10vh; font-size: 8vmin; animation: fall linear forwards; pointer-events: none; z-index: 6; }
+
+  @keyframes bob { 50% { transform: translateY(-2.5vmin) rotate(-3deg); } }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(229,41,75,.6); } 100% { box-shadow: 0 0 0 9vmin rgba(229,41,75,0); } }
+  @keyframes nudge { 50% { transform: scale(1.07); } }
+  @keyframes fall { to { transform: translateY(125vh) rotate(540deg); } }
+  @media (orientation: landscape) {
+    #pic { font-size: 20vmin; } #word { font-size: 9vmin; } #who { display: none; }
+    #mic { width: 24vmin; height: 24vmin; font-size: 11vmin; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 시작 화면 -->
+<div id="home" class="screen on">
+  <div class="bear">🐻</div>
+  <h1>곰돌이랑 끝말잇기</h1>
+  <button class="bigbtn" id="startBtn" aria-label="시작">▶️</button>
+  <div class="notice" id="notice"></div>
+  <div class="parent">
+    보호자 안내 · 시작을 누르면 마이크 허용을 묻습니다. "허용"을 눌러 주세요.<br>
+    소리를 켜 주세요. 곰돌이가 말을 읽어 주고, 아이는 말로 대답합니다.
+  </div>
+</div>
+
+<!-- 게임 화면 -->
+<div id="game" class="screen">
+  <div id="top">
+    <div id="stars"></div>
+    <button class="ibtn" id="homeBtn" aria-label="처음으로">🏠</button>
+  </div>
+  <div id="trail"></div>
+  <div id="stage">
+    <div id="who">🐻</div>
+    <div id="card">
+      <div id="pic">🐻</div>
+      <div id="word"></div>
+    </div>
+    <div id="need"></div>
+    <div id="hints"></div>
+  </div>
+  <div id="bottom">
+    <button class="ibtn" id="againBtn" aria-label="다시 듣기">🔊</button>
+    <button id="mic" aria-label="말하기">🎤</button>
+    <button class="ibtn" id="hintBtn" aria-label="힌트">💡</button>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="win">
+  <div class="cup">🏆</div>
+  <div class="msg" id="winMsg">네가 이겼어!</div>
+  <button class="bigbtn" id="retryBtn" aria-label="또 하기">🔄</button>
+</div>
+
+<script>
+/* ===== 조절 값 ===== */
+const TUNE = {
+  goal: 10,        // 별 몇 개 모으면 아이가 이기는지
+  rate: 0.9,       // 읽어 주는 속도 (1 = 보통)
+  pitch: 1.15,     // 목소리 높이
+  hintAfter: 2     // 몇 번 틀리면 그림 힌트가 저절로 나오는지
+};
+
+/* ===== 낱말 사전 (곰돌이가 쓰는 말 + 그림) ===== */
+const RAW = `
+가방🎒 가위✂️ 가지🍆 가수🎤 가족👨‍👩‍👧 가게🏪 가을🍂 가오리 가로등 간호사 간식🍪 갈매기 갈비🍖 감자🥔 감기🤧
+강아지🐶 강물 개구리🐸 개미🐜 개나리 거북이🐢 거미🕷️ 거울🪞 거인 건물🏢 게임🎮 겨울⛄ 경찰👮 경찰차🚓 계란🥚 계단
+고양이🐱 고래🐳 고구마🍠 고기🥩 고추🌶️ 고릴라🦍 고슴도치🦔 고무줄 곰돌이🧸 공룡🦖 공주👸 공원 공책📓 공항
+과자🍪 과일🍎 교실 구두👞 구름☁️ 구슬 국수🍜 국자 군인 군밤 굴뚝 귀신👻 귀걸이 그림🖼️ 그네 그릇🥣 금붕어🐠
+기차🚂 기린🦒 기타🎸 기저귀 김밥🍙 김치 까치 까마귀 꼬리 꼬마 꽃병💐 꽃게🦀
+나비🦋 나무🌳 나팔🎺 나라 나이 낙타🐫 낙엽🍂 날개 남자 낮잠😴 내일 내복 냄비🍲 냉장고 너구리🦝 네모⬛ 노래🎵 노트
+농구🏀 농부 누나 눈사람⛄ 눈물😢 눈썹
+다리🦵 다람쥐🐿️ 다리미 단추 단풍🍁 달팽이🐌 달력📅 달걀🥚 당근🥕 당나귀 대문 대나무🎋
+도토리 도마뱀🦎 도넛🍩 도시락🍱 도서관 도둑 독수리🦅 돌고래🐬 돌멩이 동물원 동생 동전🪙 동화책📖 돼지🐷
+두부 두더지 두꺼비 드럼🥁 등대 등산 딸기🍓 떡볶이
+라면🍜 라디오📻 라일락 레몬🍋 레고 로봇🤖 로켓🚀 리본🎀 리모컨 리듬
+마늘🧄 마차 마음❤️ 마스크😷 마법사🧙 마을 만두🥟 만화 말미잘 망치🔨 망고🥭 망원경🔭 매미 매실
+머리 머리띠 메뚜기🦗 메아리 멜론🍈 모자🧢 모기🦟 모래 모니터 목도리🧣 목걸이📿 목욕🛁
+무지개🌈 무당벌레🐞 무릎 문어🐙 물고기🐟 물개🦭 물감🎨 물병 미끄럼틀 미역 미술 미소😊
+바나나🍌 바다🌊 바지👖 바람💨 바구니🧺 바이올린🎻 바퀴 바늘🪡 박쥐🦇 박수👏 반지💍 반바지🩳 반찬
+발가락 발톱 밤송이🌰 방울🔔 방석 방귀 배추🥬 배꼽 배구🏐 배낭 백조🦢 뱀장어
+버스🚌 버섯🍄 버터🧈 번개⚡ 벌레🐛 벌집 베개 벽돌🧱 별똥별🌠 별님⭐ 병아리🐥 병원🏥
+보석💎 보리 보물 보자기 복숭아🍑 복어🐡 볼펜🖊️ 부엉이🦉 부채 부엌 부자 북극곰🐻‍❄️ 분수⛲ 분홍색
+불꽃🔥 불고기 붕어빵 비행기✈️ 비누🧼 비둘기🕊️ 비옷 비밀🤫 빗자루🧹 빵집
+사과🍎 사자🦁 사탕🍬 사슴🦌 사진📷 사다리🪜 사람 산타🎅 산책 상어🦈 상자📦 상추🥬 새우🦐 새싹🌱
+색종이 색연필🖍️ 생선🐟 생일🎂 생쥐🐭 서랍 선물🎁 선생님 선풍기 설탕 설날
+소방차🚒 소금🧂 소나무🌲 소풍 소리 소라🐚 손가락 손수건 손님 손톱 솜사탕
+수박🍉 수건 수영🏊 수염 수레 수달🦦 수영장 수요일 숙제 숟가락🥄 스키⛷️ 스티커
+시계⏰ 시소 시장 시금치 식빵🍞 식탁 신발👟 신호등🚦 신문📰 실내화 실로폰
+아기👶 아빠 아이스크림🍦 아침 아저씨 악어🐊 악기 안경👓 안개 앵무새🦜 야구⚾ 야채 약국 약속
+양말🧦 양파🧅 양초🕯️ 양배추 어린이 어항 어머니 어깨 얼음🧊 얼굴 얼룩말🦓 엄마
+여우🦊 여름 여행 여자 연필✏️ 연못 연기 연어 열쇠🔑 열매 염소🐐 영화🎬 영어
+오리🦆 오이🥒 오징어🦑 오렌지🍊 오빠 오토바이🏍️ 옥수수🌽 올빼미 올챙이 옷걸이 옷장 왕자🤴 왕관👑
+요리사👨‍🍳 요정🧚 요구르트 요요🪀 용돈 우산☂️ 우유🥛 우주🌌 우체국 우주선 운동화👟 운동장 운전 원숭이🐵
+유리 유치원 유령👻 유모차 은행 음악🎶 음식 의자🪑 의사👨‍⚕️
+이불 이빨🦷 이름 이모 이슬 이마 인형🪆 인사 인어 일기 일요일 입술👄
+자동차🚗 자전거🚲 자두 자석🧲 자리 잠자리 잠옷 잠수함 장미🌹 장갑🧤 장난감🧸 장화👢 장구
+저금통 저녁 전화📞 전기 젓가락🥢 정글 제비 조개🐚 조각 종이📄 종소리
+주사💉 주스🧃 주전자 주머니 주사위🎲 줄넘기 줄무늬
+지구🌍 지렁이🪱 지갑👛 지우개 지도🗺️ 지붕 지하철🚇 진주
+차표🎫 차례 차고 참새 참외 창문🪟 채소🥦 책상 책가방🎒 청소 청개구리 체리🍒 체조
+초콜릿🍫 초록색 촛불🕯️ 축구⚽ 치마👗 치약 치즈🧀 치킨🍗 치타🐆 친구 침대🛏️ 칫솔🪥
+카메라📷 카드 캥거루🦘 커피☕ 커튼 컴퓨터💻 케이크🎂 코끼리🐘 코알라🐨 코뿔소🦏 콩나물
+크레파스🖍️ 크리스마스🎄 타조 타이어 탁구🏓 태양☀️ 태권도🥋 태극기🇰🇷 택시🚕 터널 텔레비전📺
+토끼🐰 토마토🍅 토요일 트럭🚚 트럼펫🎺
+파도🌊 파리🪰 파인애플🍍 파랑새 팔찌 판다🐼 펭귄🐧 편지✉️ 포도🍇 포크🍴 표범🐆 풍선🎈
+피아노🎹 피자🍕 피리
+하마🦛 하늘 하트❤️ 하모니카 학교🏫 학생 한글 한복 할머니👵 할아버지👴 해바라기🌻 해적🏴‍☠️ 해님☀️ 해파리
+햄버거🍔 햄스터🐹 허수아비 허리 헬리콥터🚁 호랑이🐯 호박🎃 호두 호수 홍시
+화분🪴 화가 화산🌋 화장실🚽 화요일 황소🐂 회사 휴지🧻
+`;
+const DICT = new Map();           // 낱말 → 그림(없으면 '')
+RAW.trim().split(/\s+/).forEach(t => {
+  const m = t.match(/^([가-힣]+)(.*)$/);
+  if (m) DICT.set(m[1], m[2]);
+});
+const WORDS = [...DICT.keys()];
+
+/* ===== 한글 도우미 ===== */
+const jong = ch => (ch.charCodeAt(0) - 0xAC00) % 28;
+const ro = ch => (jong(ch) === 0 || jong(ch) === 8) ? '로' : '으로';
+const rago = w => jong(w[w.length - 1]) ? '이라고' : '라고';
+const last = w => w[w.length - 1];
+// 두음법칙: 리→이, 라→나, 녀→여 처럼 바꿔도 되는 첫 글자
+function alt(ch) {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  if (c < 0 || c > 11171) return null;
+  const cho = Math.floor(c / 588), jung = Math.floor((c % 588) / 28), jo = c % 28;
+  let n = cho;
+  if (cho === 5) n = [2, 6, 7, 12, 17, 20].includes(jung) ? 11 : 2;
+  else if (cho === 2 && [6, 12, 17, 20].includes(jung)) n = 11;
+  if (n === cho) return null;
+  return String.fromCharCode(0xAC00 + n * 588 + jung * 28 + jo);
+}
+const startsOK = (w, need) => w[0] === need || w[0] === alt(need);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+
+/* ===== 화면 ===== */
+const $ = id => document.getElementById(id);
+const el = { home: $('home'), game: $('game'), win: $('win'), stars: $('stars'), trail: $('trail'), who: $('who'),
+  card: $('card'), pic: $('pic'), word: $('word'), need: $('need'), hints: $('hints'), mic: $('mic'), status: $('status') };
+
+/* ===== 읽어 주기 (TTS) ===== */
+const synth = window.speechSynthesis;
+let voice = null, speakId = 0, keepUtter = null;
+function loadVoice() {
+  if (!synth) return;
+  const vs = synth.getVoices().filter(v => /^ko/i.test(v.lang));
+  voice = vs.find(v => /female|yuna|유나|sora|heami|sunhi|google/i.test(v.name)) || vs[0] || null;
+}
+if (synth) { loadVoice(); synth.onvoiceschanged = loadVoice; }
+
+function speak(text, cb) {
+  const my = ++speakId;
+  setMic('talk');
+  let done = false, timer;
+  const fin = () => {
+    if (done) return; done = true; clearTimeout(timer);
+    if (my === speakId && cb) cb();
+  };
+  if (!synth) { timer = setTimeout(fin, 900); return; }
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; if (voice) u.voice = voice;
+    u.rate = TUNE.rate; u.pitch = TUNE.pitch;
+    u.onend = fin; u.onerror = fin;
+    keepUtter = u;
+    timer = setTimeout(fin, 3500 + text.length * 380);   // 끝났다는 신호가 안 올 때 대비
+    synth.speak(u);
+  } catch (e) { timer = setTimeout(fin, 600); }
+}
+
+/* ===== 듣기 (음성 인식) ===== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, gotResult = false, micBlocked = false;
+
+function listen() {
+  if (!SR || micBlocked || S.over) { setMic('ready'); return; }
+  stopListen();
+  speakId++;                       // 읽던 중이면 끊기
+  if (synth) synth.cancel();
+  const r = new SR();
+  rec = r; gotResult = false;
+  r.lang = 'ko-KR'; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
+  r.onstart = () => { if (rec === r) { listening = true; setMic('listen'); } };
+  r.onresult = e => {
+    if (rec !== r) return;
+    gotResult = true;
+    const texts = [];
+    for (const res of e.results) for (const a of res) texts.push(a.transcript);
+    listening = false; rec = null;
+    onHeard(texts);
+  };
+  r.onerror = e => {
+    if (rec !== r) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      micBlocked = true; rec = null; listening = false;
+      el.status.textContent = '마이크를 쓸 수 없어요 · 그림을 눌러요';
+      showHints(); setMic('ready');
+    }
+  };
+  r.onend = () => {
+    if (rec !== r) return;
+    rec = null; listening = false;
+    if (!gotResult && !micBlocked) onSilence();
+  };
+  try { r.start(); } catch (e) { rec = null; setMic('ready'); }
+}
+function stopListen() {
+  if (rec) { const r = rec; rec = null; listening = false; try { r.abort(); } catch (e) {} }
+}
+
+function setMic(mode) {       // talk · listen · ready
+  el.mic.className = mode === 'listen' ? 'listen' : mode === 'ready' ? 'ready' : '';
+  el.mic.textContent = mode === 'talk' ? '🐻' : '🎤';
+  el.status.textContent = mode === 'listen' ? '👂 듣고 있어요' : mode === 'ready' ? (SR && !micBlocked ? '👆 누르고 말해요' : '👆 그림을 눌러요') : '';
+}
+
+/* ===== 게임 ===== */
+const S = { used: new Set(), need: '', cur: '', stars: 0, fails: 0, quiet: 0, turn: 0, over: true };
+const PRAISE = ['좋아!', '잘했어!', '우와, 멋지다!', '딩동댕!', '맞았어!', '대단해!'];
+
+function freeWords(need) { return WORDS.filter(w => !S.used.has(w) && startsOK(w, need)); }
+
+// 곰돌이가 고르는 말: 아이가 이어 갈 말이 남아 있는 쪽을 먼저 고른다
+function bearWord(need) {
+  const c = need ? freeWords(need) : WORDS.filter(w => !S.used.has(w) && DICT.get(w));
+  if (!c.length) return null;
+  const easy = c.filter(w => freeWords(last(w)).filter(x => x !== w).length >= 2);
+  const withPic = easy.filter(w => DICT.get(w));
+  return pick(withPic.length ? withPic : easy.length ? easy : c);
+}
+
+function drawStars() {
+  let h = '';
+  for (let i = 0; i < TUNE.goal; i++) h += `<span class="${i < S.stars ? '' : 'off'}">⭐</span>`;
+  el.stars.innerHTML = h;
+}
+function show(w, who) {
+  el.who.textContent = who;
+  el.pic.textContent = DICT.get(w) || (who === '🐻' ? '💬' : '👏');
+  el.word.innerHTML = w.slice(0, -1) + '<b>' + last(w) + '</b>';
+  el.card.classList.remove('pop'); void el.card.offsetWidth; el.card.classList.add('pop');
+  const s = document.createElement('span');
+  s.textContent = (DICT.get(w) || '') + w;
+  el.trail.appendChild(s);
+  while (el.trail.children.length > 8) el.trail.removeChild(el.trail.firstChild);
+}
+function needText() {
+  const a = alt(S.need);
+  return a ? `'${S.need}'나 '${a}'${ro(a)} 시작하는 말` : `'${S.need}'${ro(S.need)} 시작하는 말`;
+}
+function drawNeed() {
+  const a = alt(S.need);
+  el.need.innerHTML = `<b>${S.need}</b>${a ? ' · <b>' + a + '</b>' : ''} ❓`;
+}
+function clearHints() { el.hints.innerHTML = ''; }
+function showHints() {
+  const c = freeWords(S.need);
+  if (!c.length) return false;
+  const list = shuffle(c.filter(w => DICT.get(w))).concat(shuffle(c.filter(w => !DICT.get(w)))).slice(0, 3);
+  el.hints.innerHTML = '';
+  list.forEach(w => {
+    const b = document.createElement('button');
+    b.innerHTML = `${DICT.get(w) || '💬'}<small>${w}</small>`;
+    b.onclick = () => { stopListen(); childWord(w); };
+    el.hints.appendChild(b);
+  });
+  return true;
+}
+
+function startGame() {
+  S.used.clear(); S.stars = 0; S.turn = 0; S.over = false;
+  el.trail.innerHTML = ''; el.win.classList.remove('on');
+  el.home.classList.remove('on'); el.game.classList.add('on');
+  drawStars();
+  bearTurn(bearWord(null), '안녕! 나랑 끝말잇기 하자. 내가 먼저 할게.');
+}
+
+// 곰돌이 차례: 낱말을 말하고 아이에게 넘긴다
+function bearTurn(w, lead) {
+  S.used.add(w); S.cur = w; S.need = last(w); S.fails = 0; S.quiet = 0; S.turn++;
+  clearHints(); show(w, '🐻'); drawNeed();
+  const tail = S.turn <= 2
+    ? `${w}. 끝 글자는, ${S.need}! ${needText()}을 해 봐!`
+    : `${needText()}!`;
+  speak(`${lead ? lead + ' ' : ''}${w}! ${tail}`, askChild);
+}
+function askChild() {
+  if (S.over) return;
+  if (!SR || micBlocked) { if (!showHints()) return bearSwap(); setMic('ready'); return; }
+  listen();
+}
+// 이을 말이 사전에 없을 때 곰돌이가 말을 바꿔 준다
+function bearSwap() {
+  const w = bearWord(null);
+  if (!w) return win('우와, 말을 다 썼어! 네가 이겼어!');
+  bearTurn(w, '이건 너무 어렵다. 내가 다른 말로 바꿀게.');
+}
+
+// 아이가 말한 것 처리
+function onHeard(texts) {
+  const need = S.need, cands = [];
+  const add = w => { if (w && !cands.includes(w)) cands.push(w); };
+  texts.forEach(t => {
+    const toks = t.match(/[가-힣]+/g) || [];
+    toks.forEach(k => {
+      add(k);
+      const cut = k.replace(/(이에요|예요|이요|입니다|요)$/, '');
+      if (cut.length >= 2) add(cut);
+    });
+    const joined = toks.join('');
+    if (toks.length > 1 && joined.length <= 6) add(joined);
+  });
+  const ok = cands.filter(w => w.length >= 2 && startsOK(w, need));
+  const fresh = ok.filter(w => !S.used.has(w));
+  if (fresh.length) return childWord(fresh.find(w => DICT.has(w)) || fresh[0]);
+
+  S.fails++;
+  let msg;
+  if (ok.length) msg = `${ok[0]}! 그건 아까 했던 말이야. 다른 말을 해 볼까?`;
+  else if (cands.some(w => w.length === 1 && startsOK(w, need))) msg = `한 글자는 안 돼. 두 글자가 넘는 말로 해 볼까?`;
+  else if (cands.length) msg = `${cands[0]}${rago(cands[0])} 들었어. ${needText()}을 해 볼까?`;
+  else msg = `잘 못 들었어. 다시 말해 줄래?`;
+  if (S.fails >= TUNE.hintAfter) {
+    if (!showHints()) return bearSwap();
+    msg += ' 그림을 보고 말해도 돼.';
+  }
+  speak(msg, askChild);
+}
+function onSilence() {
+  S.quiet++;
+  if (S.quiet === 1) return speak(`${S.cur}! ${needText()}을 해 봐!`, askChild);
+  if (!showHints()) return bearSwap();
+  speak('그림을 보고 말해 봐. 마이크 단추를 누르면 내가 들을게.', () => setMic('ready'));
+}
+
+function childWord(w) {
+  S.used.add(w); S.stars++; drawStars(); clearHints();
+  show(w, '🧒'); el.need.textContent = '';
+  if (S.stars >= TUNE.goal) return win(`${w}! 우와, 별을 다 모았어! 네가 이겼어! 최고야!`);
+  const next = bearWord(last(w));
+  if (!next) return win(`${w}! 어, ${last(w)}${ro(last(w))} 시작하는 말이 생각 안 나. 내가 졌어! 네가 이겼어!`);
+  speak(`${pick(PRAISE)} ${w}!`, () => setTimeout(() => bearTurn(next, '그럼 나는,'), 250));
+}
+
+function win(msg) {
+  S.over = true; stopListen();
+  $('winMsg').textContent = '네가 이겼어! 🎉';
+  el.win.classList.add('on');
+  const bits = ['🎉', '⭐', '🎈', '💛', '🌟', '🍭'];
+  for (let i = 0; i < 28; i++) {
+    const c = document.createElement('div');
+    c.className = 'conf'; c.textContent = pick(bits);
+    c.style.left = Math.random() * 96 + 'vw';
+    c.style.animationDuration = 2.2 + Math.random() * 2.5 + 's';
+    c.style.animationDelay = Math.random() * 1.2 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 6500);
+  }
+  speak(msg);
+}
+
+/* ===== 단추 ===== */
+$('startBtn').onclick = startGame;
+$('retryBtn').onclick = startGame;
+$('homeBtn').onclick = () => {
+  S.over = true; stopListen(); speakId++; if (synth) synth.cancel();
+  el.win.classList.remove('on'); el.game.classList.remove('on'); el.home.classList.add('on');
+};
+el.mic.onclick = () => {
+  if (S.over) return;
+  if (listening) { stopListen(); setMic('ready'); return; }
+  if (!SR || micBlocked) { showHints(); return; }
+  listen();
+};
+$('againBtn').onclick = () => { if (S.over) return; stopListen(); speak(`${S.cur}! ${needText()}을 해 봐!`, askChild); };
+$('hintBtn').onclick = () => {
+  if (S.over) return;
+  stopListen();
+  if (!showHints()) return bearSwap();
+  speak('그림을 보고 말해 봐!', askChild);
+};
+
+/* ===== 음성 인식이 안 되는 브라우저 안내 (카카오톡 안에서 열었을 때 등) ===== */
+(function () {
+  if (SR) return;
+  const ua = navigator.userAgent, url = location.href, box = $('notice');
+  const isAndroid = /Android/i.test(ua), isKakao = /KAKAOTALK/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const ext = isAndroid
+    ? 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'
+    : (isKakao && isIOS ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url) : '');
+  if (isKakao && ext && !/[?&]stay=1/.test(url)) { location.href = ext; }
+  box.style.display = 'block';
+  box.innerHTML = '이 브라우저는 말로 대답하기가 안 됩니다. 그림을 눌러서 할 수 있어요.<br>' +
+    (isAndroid ? '<b>크롬</b>으로 열면 말로 할 수 있습니다.' : '<b>사파리</b>나 <b>크롬</b>으로 열면 말로 할 수 있습니다.') +
+    (ext ? '<br><button id="extBtn">' + (isAndroid ? '크롬으로 열기' : '사파리로 열기') + '</button>' : '');
+  if (ext) $('extBtn').onclick = () => { location.href = ext; };
+})();
+</script>
+</body>
+</html>

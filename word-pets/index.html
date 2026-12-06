@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>동물 친구 단어 섬</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  background:linear-gradient(#8fd3ff 0%,#bfe9ff 45%,#4fb4e8 46%,#2f8fd0 100%) fixed;color:#1d3557;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{max-width:760px;margin:0 auto;min-height:100%;padding:14px 14px 40px}
+.card{background:#fff;border-radius:24px;padding:20px;box-shadow:0 6px 0 rgba(0,60,110,.18);margin-bottom:14px}
+h1{font-size:30px;margin:6px 0 2px;text-align:center}
+h2{font-size:22px;margin:0 0 10px}
+.sub{text-align:center;color:#3d6a8f;margin:0 0 12px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1}
+button{font:inherit;border:0;border-radius:18px;padding:16px 14px;font-size:20px;font-weight:700;cursor:pointer;
+  background:#eef6fc;color:#1d3557;box-shadow:0 4px 0 rgba(0,60,110,.18);transition:transform .05s}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,60,110,.18)}
+button.main{background:#ff9f1c;color:#fff;font-size:24px;padding:20px;width:100%}
+button.sec{background:#2ec4b6;color:#fff}
+button.small{font-size:16px;padding:10px 12px;border-radius:14px;flex:0 0 auto}
+button.ghost{background:transparent;box-shadow:none;color:#3d6a8f;font-size:16px}
+button:disabled{opacity:.5}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 14px}
+.chip{background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:16px;box-shadow:0 3px 0 rgba(0,60,110,.15)}
+.parade{display:flex;justify-content:center;gap:6px;font-size:44px;min-height:60px;margin:6px 0 10px;flex-wrap:wrap}
+.todo{display:flex;gap:10px;margin-bottom:14px}
+.todo div{flex:1;background:#f3f9fe;border-radius:18px;padding:14px;text-align:center;font-size:16px}
+.todo b{display:block;font-size:34px}
+/* pets */
+.pet{display:inline-block;position:relative;line-height:1.1}
+.pet.s2 .peek{position:absolute;left:50%;top:-18%;transform:translateX(-50%);font-size:48%}
+.pet.s3{font-size:70%}
+.pet.s4{font-size:86%}
+.pet.s5 .crown{position:absolute;left:50%;top:-30%;transform:translateX(-50%);font-size:42%}
+.pet.gold{filter:drop-shadow(0 0 6px #ffc300) sepia(.6) saturate(2.4)}
+.petbox{font-size:84px;text-align:center;height:120px;display:flex;align-items:flex-end;justify-content:center}
+.bounce{animation:bounce .6s}
+@keyframes bounce{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-6deg)}70%{transform:scale(.92) rotate(4deg)}100%{transform:scale(1)}}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+/* session */
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.bar{flex:1;height:18px;background:rgba(255,255,255,.7);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff9f1c;border-radius:999px;transition:width .3s}
+.prompt{text-align:center}
+.tag{display:inline-block;background:#e8f4fd;color:#2b6a99;border-radius:999px;padding:5px 14px;font-size:15px;font-weight:700;margin-bottom:6px}
+.word{font-size:56px;font-weight:800;letter-spacing:1px;margin:6px 0;word-break:break-word}
+.mean{font-size:38px;font-weight:800;margin:6px 0}
+.emo{font-size:64px;line-height:1.1}
+.spk{background:#3a86ff;color:#fff;border-radius:999px;width:74px;height:74px;font-size:32px;padding:0}
+.spk.big{width:120px;height:120px;font-size:56px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.choices.three{grid-template-columns:1fr}
+.choices button{font-size:26px;padding:22px 10px;min-height:84px;background:#fff;border:3px solid #cfe6f7}
+.choices button.ok{background:#c8f7d4;border-color:#2dc653}
+.choices button.no{background:#ffd6d6;border-color:#ef476f}
+.msg{text-align:center;font-size:22px;font-weight:800;min-height:32px;margin-top:12px}
+.msg.good{color:#1f9d55}.msg.bad{color:#d6336c}
+.fb{background:#fff8e6;border:3px dashed #ffc94d;border-radius:20px;padding:14px;margin-top:14px;text-align:center}
+.speakbox{margin-top:10px;padding-top:10px;border-top:2px dashed #e3eef7;text-align:center}
+.speakbox .st{font-size:17px;min-height:26px;margin-top:8px;color:#3d6a8f;font-weight:700}
+button.mic{background:#ef476f;color:#fff;font-size:20px}
+button.mic.on{background:#9d0208;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+/* dex */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.tabs button{flex:0 0 auto;font-size:16px;padding:10px 14px}
+.tabs button.on{background:#1d3557;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.cell{background:#f3f9fe;border-radius:16px;padding:10px 4px 8px;text-align:center;font-size:15px;font-weight:700;min-height:104px;box-shadow:none}
+.cell .p{font-size:44px;height:58px;display:flex;align-items:flex-end;justify-content:center}
+.cell.lock{opacity:.45}
+.modal{position:fixed;inset:0;background:rgba(10,40,70,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal .card{width:100%;max-width:420px;text-align:center;margin:0}
+/* forms */
+textarea{width:100%;min-height:150px;border:3px solid #cfe6f7;border-radius:16px;padding:12px;font:inherit;font-size:18px;-webkit-user-select:text;user-select:text}
+.list{max-height:300px;overflow:auto;margin-top:10px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #e3eef7;font-size:18px}
+.item span{flex:1}
+.set{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e3eef7;font-size:18px;font-weight:700}
+.set span{flex:1}
+.set b{min-width:44px;text-align:center;font-size:24px}
+.note{font-size:15px;color:#3d6a8f;line-height:1.5}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-bottom:10px}
+.stat div{background:#f3f9fe;border-radius:14px;padding:10px 4px;font-size:14px}
+.stat b{display:block;font-size:24px}
+@media(max-width:480px){.word{font-size:42px}.mean{font-size:30px}.choices button{font-size:21px;min-height:70px}.petbox{font-size:64px;height:96px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ───────── 단어 (1차: 섬 4개 · 120개) ─────────
+   한 줄 = [영어, 뜻, 그림]. 섬을 늘리려면 ISLANDS에 같은 모양으로 덧붙이면 된다. */
+const ISLANDS = [
+ {id:'animal', name:'동물 섬', pets:['🐶','🐱','🐰','🐴','🦎','🐘'], words:[
+  ['dog','개','🐕'],['cat','고양이','🐈'],['bird','새','🐦'],['fish','물고기','🐟'],['rabbit','토끼','🐇'],
+  ['horse','말','🐎'],['cow','소','🐄'],['pig','돼지','🐖'],['duck','오리','🦆'],['chicken','닭','🐔'],
+  ['lion','사자','🦁'],['tiger','호랑이','🐅'],['bear','곰','🐻'],['monkey','원숭이','🐒'],['elephant','코끼리','🐘'],
+  ['mouse','쥐','🐁'],['frog','개구리','🐸'],['snake','뱀','🐍'],['sheep','양','🐑'],['fox','여우','🦊'],
+  ['wolf','늑대','🐺'],['zebra','얼룩말','🦓'],['giraffe','기린','🦒'],['whale','고래','🐋'],['dolphin','돌고래','🐬'],
+  ['turtle','거북이','🐢'],['bee','벌','🐝'],['ant','개미','🐜'],['butterfly','나비','🦋'],['spider','거미','🕷️']]},
+ {id:'food', name:'음식 섬', pets:['🐼','🦊','🐨','🐯','🦁','🐷'], words:[
+  ['apple','사과','🍎'],['banana','바나나','🍌'],['grape','포도','🍇'],['orange','오렌지','🍊'],['strawberry','딸기','🍓'],
+  ['watermelon','수박','🍉'],['lemon','레몬','🍋'],['peach','복숭아','🍑'],['tomato','토마토','🍅'],['potato','감자','🥔'],
+  ['carrot','당근','🥕'],['onion','양파','🧅'],['corn','옥수수','🌽'],['bread','빵','🍞'],['rice','밥','🍚'],
+  ['egg','달걀','🥚'],['milk','우유','🥛'],['water','물','💧'],['juice','주스','🧃'],['cheese','치즈','🧀'],
+  ['meat','고기','🥩'],['cake','케이크','🍰'],['cookie','쿠키','🍪'],['candy','사탕','🍬'],['salt','소금','🧂'],
+  ['soup','수프','🍲'],['pizza','피자','🍕'],['ice cream','아이스크림','🍦'],['chocolate','초콜릿','🍫'],['honey','꿀','🍯']]},
+ {id:'home', name:'학교와 집 섬', pets:['🐧','🐥','🦉','🦜','🐹','🐿️'], words:[
+  ['book','책','📖'],['pencil','연필','✏️'],['bag','가방','🎒'],['chair','의자','🪑'],['door','문','🚪'],
+  ['window','창문','🪟'],['clock','시계','🕒'],['bed','침대','🛏️'],['key','열쇠','🔑'],['cup','컵','☕'],
+  ['spoon','숟가락','🥄'],['fork','포크','🍴'],['knife','칼','🔪'],['scissors','가위','✂️'],['ruler','자','📏'],
+  ['notebook','공책','📓'],['computer','컴퓨터','💻'],['phone','전화기','📱'],['house','집','🏠'],['school','학교','🏫'],
+  ['umbrella','우산','☂️'],['box','상자','📦'],['ball','공','⚽'],['toy','장난감','🧸'],['picture','그림','🖼️'],
+  ['map','지도','🗺️'],['bell','종','🔔'],['hat','모자','🧢'],['shoes','신발','👟'],['socks','양말','🧦']]},
+ {id:'nature', name:'몸과 자연 섬', pets:['🐬','🐢','🐙','🦀','🐳','🦭'], words:[
+  ['eye','눈 (얼굴)','👁️'],['nose','코','👃'],['mouth','입','👄'],['ear','귀','👂'],['hand','손','✋'],
+  ['foot','발','🦶'],['leg','다리','🦵'],['arm','팔','💪'],['tooth','이','🦷'],['hair','머리카락','💇'],
+  ['face','얼굴','🙂'],['heart','마음, 심장','❤️'],['sun','해','☀️'],['moon','달','🌙'],['star','별','⭐'],
+  ['cloud','구름','☁️'],['rain','비','🌧️'],['snow','눈 (날씨)','❄️'],['wind','바람','🌬️'],['tree','나무','🌳'],
+  ['flower','꽃','🌸'],['mountain','산','⛰️'],['river','강','🏞️'],['sea','바다','🌊'],['fire','불','🔥'],
+  ['rainbow','무지개','🌈'],['rock','바위','🪨'],['leaf','나뭇잎','🍃'],['baby','아기','👶'],['king','왕','🤴']]}
+];
+const GOLD = {id:'gold', name:'황금 섬 (학원 단어)', pets:['🦄','🐲','🦚','🦩']};
+const STAGE = ['','알','금 간 알','아기','어린이','어른'];
+const GAP = {1:0, 2:1, 3:3, 4:7, 5:14};   // 단계별 다음 복습까지 일수
+const KEY = 'wordpets_v1';
+
+/* ───────── 저장 ───────── */
+function defaults(){return {v:1,set:{newPerDay:6,speak:true,slow:true},words:{},custom:[],daily:{day:0,newCount:0},streak:0,lastDay:0,stars:0};}
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.words){const b=defaults(); return Object.assign(b,d,{set:Object.assign(b.set,d.set||{})});}}catch(e){}
+  return defaults();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+let S = load();
+
+/* ───────── 도우미 ───────── */
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function today(){const d=new Date(); return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000);}
+function shuffle(a){a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a;}
+function hash(s){let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))>>>0; return h;}
+let WORDS=null;
+function allWords(){
+  if(WORDS) return WORDS;
+  const base={}; ISLANDS.forEach(is=>is.words.forEach(w=>base[w[0]]=w));
+  const out=[], used=new Set();
+  S.custom.forEach(c=>{ if(used.has(c.en)) return; used.add(c.en);
+    out.push({en:c.en, ko:c.ko, emo:base[c.en]?base[c.en][2]:'', isl:GOLD, gold:true}); });
+  ISLANDS.forEach(is=>is.words.forEach(w=>{ if(!used.has(w[0])){used.add(w[0]); out.push({en:w[0],ko:w[1],emo:w[2],isl:is,gold:false});} }));
+  return WORDS=out;
+}
+function st(w){return S.words[w.en]||{s:0,due:0,wrong:0,right:0};}
+function petEmoji(w){return w.isl.pets[hash(w.en)%w.isl.pets.length];}
+function petHTML(w,stage){
+  const g=w.gold?' gold':'';
+  if(!stage) return '<span class="pet">❔</span>';
+  if(stage===1) return `<span class="pet s1${g}">🥚</span>`;
+  if(stage===2) return `<span class="pet s2"><span class="${g.trim()}">🥚</span><span class="peek">${petEmoji(w)}</span></span>`;
+  if(stage>=5) return `<span class="pet s5"><span class="crown">👑</span>${petEmoji(w)}</span>`;
+  return `<span class="pet s${stage}">${petEmoji(w)}</span>`;
+}
+
+/* ───────── 읽어주기 (TTS) ───────── */
+let voice=null;
+function pickVoice(){
+  if(!('speechSynthesis' in window)) return;
+  const vs=speechSynthesis.getVoices();
+  voice=vs.find(v=>/en[-_]US/i.test(v.lang)&&/Google|Samantha|Natural|Aria|Jenny/i.test(v.name))
+     ||vs.find(v=>/en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null;
+}
+if('speechSynthesis' in window){pickVoice(); speechSynthesis.onvoiceschanged=pickVoice;}
+function say(text){
+  if(!('speechSynthesis' in window)) return;
+  try{speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='en-US'; if(voice)u.voice=voice;
+    u.rate=S.set.slow?0.75:0.95; speechSynthesis.speak(u);}catch(e){}
+}
+
+/* ───────── 따라 말하기 (음성 인식) ───────── */
+const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function stopRec(){ if(rec){try{rec.onresult=rec.onerror=rec.onend=null; rec.abort();}catch(e){} rec=null;} }
+function lev(a,b){const m=[]; for(let i=0;i<=a.length;i++){m[i]=[i];} for(let j=1;j<=b.length;j++)m[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return m[a.length][b.length];}
+const norm = s => s.toLowerCase().replace(/[^a-z]/g,'');
+function heardMatch(target,alts){
+  const T=norm(target), lim=T.length>=8?2:T.length>=4?1:0;
+  return alts.some(a=>{const A=norm(a); if(!A) return false;
+    if(A===T) return true;
+    if(a.toLowerCase().replace(/[^a-z ]/g,'').split(/\s+/).includes(T)) return true;
+    return lev(A,T)<=lim;});
+}
+function speakBoxHTML(){
+  if(!S.set.speak) return '';
+  if(SR) return `<div class="speakbox"><button class="mic" data-act="mic">🎤 따라 말하기</button><div class="st" id="spst">버튼을 누르고 또박또박 말해 보세요</div></div>`;
+  return `<div class="speakbox"><div class="st">🗣️ 듣고 나서 소리 내어 세 번 읽어 보세요</div></div>`;
+}
+let speakTarget='', speakRewarded=false;
+function micStart(btn){
+  const stEl=document.getElementById('spst');
+  if(rec){stopRec(); btn.classList.remove('on'); btn.textContent='🎤 따라 말하기'; return;}
+  try{speechSynthesis.cancel();}catch(e){}
+  rec=new SR(); rec.lang='en-US'; rec.maxAlternatives=5; rec.interimResults=false;
+  btn.classList.add('on'); btn.textContent='👂 듣고 있어요…'; stEl.textContent='지금 말해 보세요!';
+  const done=()=>{btn.classList.remove('on'); btn.textContent='🎤 다시 말하기'; rec=null;};
+  rec.onresult=e=>{
+    const alts=[]; for(const r of e.results) for(const a of r) alts.push(a.transcript);
+    if(heardMatch(speakTarget,alts)){
+      stEl.textContent='👏 잘 읽었어요!'+(speakRewarded?'':' ⭐+1');
+      if(!speakRewarded){speakRewarded=true; S.stars++; save();}
+    }else{
+      stEl.textContent=`"${alts[0]||''}"(으)로 들렸어요. 다시 듣고 말해 볼까요?`;
+      setTimeout(()=>say(speakTarget),500);
+    }
+  };
+  rec.onerror=e=>{
+    stEl.textContent = e.error==='not-allowed'||e.error==='service-not-allowed' ? '마이크 사용을 허용해 주세요'
+      : e.error==='no-speech' ? '소리가 안 들렸어요. 다시 눌러 볼까요?' : '잘 안 들렸어요. 다시 눌러 볼까요?';
+  };
+  rec.onend=done;
+  try{rec.start();}catch(e){done();}
+}
+
+/* ───────── 화면: 홈 ───────── */
+let timer=null, ses=null, view='home';
+function go(v){clearTimeout(timer); stopRec(); view=v; ({home:renderHome,dex:renderDex,custom:renderCustom,settings:renderSettings})[v]();
+  window.scrollTo(0,0);}
+function counts(){
+  const t=today(), all=allWords();
+  if(S.daily.day!==t) S.daily={day:t,newCount:0};
+  const due=all.filter(w=>st(w).s>=1&&st(w).due<=t).length;
+  const fresh=all.filter(w=>st(w).s===0).length;
+  const left=Math.max(0,S.set.newPerDay-S.daily.newCount);
+  return {due, fresh, newToday:Math.min(fresh,left),
+    seen:all.filter(w=>st(w).s>=1).length, adult:all.filter(w=>st(w).s>=5).length, total:all.length};
+}
+function renderHome(){
+  const c=counts();
+  const mine=shuffle(allWords().filter(w=>st(w).s>=2)).slice(0,7);
+  const parade=mine.length?mine.map(w=>petHTML(w,st(w).s)).join(''):'🥚🥚🥚';
+  const todo=c.due+c.newToday;
+  let action;
+  if(todo>0) action=`<button class="main" data-act="start">${c.due?'🍎 친구들 돌보러 가기':'🥚 새 알 받으러 가기'}</button>`;
+  else action=`<div class="msg good">오늘 할 일 끝! 내일 또 만나요 🌙</div>`+
+    (c.fresh?`<div style="height:10px"></div><button class="sec" style="width:100%" data-act="more">🥚 알 3개 더 받기</button>`:'');
+  app.innerHTML=`
+   <h1>🏝️ 동물 친구 단어 섬</h1>
+   <p class="sub">단어를 맞히면 알이 깨어나고 친구가 자라요</p>
+   <div class="chips"><span class="chip">🔥 ${S.streak}일째</span><span class="chip">⭐ ${S.stars}</span><span class="chip">👑 도감 ${c.adult} / ${c.total}</span></div>
+   <div class="card">
+     <div class="parade">${parade}</div>
+     <div class="todo"><div>배고픈 친구<b>${c.due}</b>마리</div><div>오늘의 새 알<b>${c.newToday}</b>개</div></div>
+     ${action}
+   </div>
+   <div class="row">
+     <button data-act="nav" data-v="dex">📖 도감</button>
+     <button data-act="nav" data-v="custom">🌟 학원 단어</button>
+     <button data-act="nav" data-v="settings">⚙️ 설정</button>
+   </div>`;
+}
+
+/* ───────── 오늘의 돌보기 ───────── */
+function startSession(extra){
+  const t=today(), all=allWords(); counts();
+  const due=shuffle(all.filter(w=>st(w).s>=1&&st(w).due<=t).sort((a,b)=>st(a).due-st(b).due).slice(0,40));
+  const n=Math.max(0,S.set.newPerDay-S.daily.newCount)+(extra||0);
+  const fresh=all.filter(w=>st(w).s===0).slice(0,n);
+  const q=due.map(w=>({t:'quiz',w}));
+  for(let i=0;i<fresh.length;i+=3){
+    const part=fresh.slice(i,i+3);
+    part.forEach(w=>q.push({t:'intro',w}));
+    shuffle(part).forEach(w=>q.push({t:'quiz',w}));
+  }
+  if(!q.length){go('home'); return;}
+  ses={q, total:q.length, done:0, right:0, wrong:new Set(), grown:{}, adults:0};
+  view='session'; next();
+}
+function next(){
+  clearTimeout(timer); stopRec();
+  if(!ses.q.length){finish(); return;}
+  ses.cur=ses.q.shift();
+  ses.cur.t==='intro'?renderIntro(ses.cur.w):renderQuiz(ses.cur.w);
+  window.scrollTo(0,0);
+}
+function topbar(){return `<div class="topbar"><button class="small" data-act="quit">🏠</button><div class="bar"><i style="width:${Math.round(ses.done/ses.total*100)}%"></i></div><span class="chip">⭐ ${S.stars}</span></div>`;}
+
+function renderIntro(w){
+  const t=today();
+  if(!S.words[w.en]){S.words[w.en]={s:1,due:t,wrong:0,right:0}; S.daily.newCount++; save();}
+  speakTarget=w.en; speakRewarded=false;
+  app.innerHTML=topbar()+`
+   <div class="card prompt">
+     <span class="tag">${w.gold?'🌟 황금 알이 왔어요!':'🥚 새 알이 왔어요!'}</span>
+     <div class="petbox bounce">${petHTML(w,1)}</div>
+     <div class="emo">${w.emo||''}</div>
+     <div class="word">${esc(w.en)}</div>
+     <div class="mean">${esc(w.ko)}</div>
+     <button class="spk" data-act="say">🔊</button>
+     ${speakBoxHTML()}
+   </div>
+   <button class="main" data-act="introNext">알겠어요! ▶</button>`;
+  say(w.en);
+}
+
+function pickChoices(w,n,sameIsland,hard){
+  const all=allWords().filter(x=>x.en!==w.en&&x.ko!==w.ko);
+  let pool=sameIsland?all.filter(x=>x.isl===w.isl):all;
+  if(pool.length<n-1) pool=all;
+  let picks;
+  if(hard){
+    const score=x=>(x.en[0]===w.en[0]?3:0)+(Math.abs(x.en.length-w.en.length)<=1?2:0)+(x.en.slice(-1)===w.en.slice(-1)?1:0)+Math.random()*2;
+    picks=pool.map(x=>[score(x),x]).sort((a,b)=>b[0]-a[0]).slice(0,n-1).map(p=>p[1]);
+  }else picks=shuffle(pool).slice(0,n-1);
+  return shuffle(picks.concat([w]));
+}
+function renderQuiz(w){
+  const s=st(w).s||1;
+  let mode, n=4, same=true, hard=false;
+  if(s<=1){mode='en2ko'; n=3; same=false;}
+  else if(s===2) mode='ko2en';
+  else if(s===3) mode='listen';
+  else if(s===4){mode=Math.random()<.5?'en2ko':'ko2en'; hard=true;}
+  else {mode=['en2ko','ko2en','listen'][Math.floor(Math.random()*3)]; hard=Math.random()<.5;}
+  const ch=pickChoices(w,n,same,hard);
+  ses.cur.mode=mode; ses.cur.ch=ch; ses.cur.answered=false;
+  let prompt;
+  if(mode==='en2ko') prompt=`<span class="tag">무슨 뜻일까요?</span><div class="word">${esc(w.en)}</div><button class="spk" data-act="say">🔊</button>`;
+  else if(mode==='ko2en') prompt=`<span class="tag">영어로 뭘까요?</span><div class="emo">${w.emo||''}</div><div class="mean">${esc(w.ko)}</div>`;
+  else prompt=`<span class="tag">잘 듣고 뜻을 골라요</span><div style="margin:10px 0"><button class="spk big" data-act="say">🔊</button></div><div class="word" id="hid">？？？</div>`;
+  const hungry=ses.wrong.has(w.en)?'다시 한 번!':(s>=2?'배고픈 '+STAGE[s]:'알을 깨워요');
+  app.innerHTML=topbar()+`
+   <div class="card prompt">
+     <div class="petbox" id="petbox">${petHTML(w,s)}</div>
+     <div class="note" style="margin-bottom:6px">${hungry}</div>
+     ${prompt}
+     <div class="choices${n===3?' three':''}">
+       ${ch.map((c,i)=>`<button data-act="ans" data-i="${i}">${esc(mode==='ko2en'?c.en:c.ko)}</button>`).join('')}
+     </div>
+     <div class="msg" id="msg"></div>
+     <div id="fb"></div>
+   </div>`;
+  speakTarget=w.en; speakRewarded=false;
+  if(mode!=='ko2en') say(w.en);
+}
+function answer(i){
+  const cur=ses.cur, w=cur.w; if(cur.answered) return; cur.answered=true;
+  const t=today(), rec0=S.words[w.en]||(S.words[w.en]={s:1,due:t,wrong:0,right:0});
+  const btns=[...app.querySelectorAll('.choices button')];
+  const okIdx=cur.ch.findIndex(c=>c.en===w.en), ok=i===okIdx;
+  btns.forEach(b=>b.disabled=true); btns[okIdx].classList.add('ok');
+  const msg=document.getElementById('msg'), box=document.getElementById('petbox'), hid=document.getElementById('hid');
+  if(hid) hid.textContent=w.en;
+  ses.done++;
+  if(ok){
+    ses.right++; S.stars++; rec0.right=(rec0.right||0)+1;
+    let text='딩동댕! 냠냠 😋';
+    if(ses.wrong.has(w.en)){ rec0.due=t+1; text='이제 알았어요! 👍'; }
+    else{
+      const before=rec0.s;
+      if(before>=5){rec0.due=t+30; text='역시 어른 친구! 👑';}
+      else{rec0.s=before+1; rec0.due=t+GAP[rec0.s]; ses.grown[w.en]=[ses.grown[w.en]?ses.grown[w.en][0]:before,rec0.s];
+        text=rec0.s===5?'👑 어른이 됐어요! 도감 등록!':`${STAGE[rec0.s]}(으)로 자랐어요! 🎉`; if(rec0.s===5) ses.adults++;}
+      box.innerHTML=petHTML(w,rec0.s);
+    }
+    box.classList.add('bounce'); msg.className='msg good'; msg.textContent=text;
+    save(); say(w.en);
+    timer=setTimeout(next,1500);
+  }else{
+    btns[i].classList.add('no'); box.classList.add('shake');
+    rec0.wrong=(rec0.wrong||0)+1;
+    if(!ses.wrong.has(w.en)){rec0.s=Math.max(1,rec0.s-1); ses.wrong.add(w.en);}
+    rec0.due=t; ses.q.push({t:'quiz',w}); ses.total++;
+    save();
+    msg.className='msg bad'; msg.textContent='괜찮아요, 같이 다시 봐요';
+    document.getElementById('fb').innerHTML=`<div class="fb"><div class="emo">${w.emo||''}</div>
+      <div class="word">${esc(w.en)}</div><div class="mean">${esc(w.ko)}</div>
+      <button class="spk" data-act="say">🔊</button>${speakBoxHTML()}</div>
+      <div style="height:12px"></div><button class="main" data-act="next">다음 ▶</button>`;
+    say(w.en);
+  }
+}
+function finish(){
+  const t=today();
+  if(S.lastDay!==t){S.streak=(S.lastDay===t-1?S.streak:0)+1; S.lastDay=t;}
+  save();
+  const all=allWords(), grown=Object.keys(ses.grown).map(en=>all.find(w=>w.en===en)).filter(Boolean);
+  app.innerHTML=`
+   <h1>🎉 오늘의 돌보기 끝!</h1>
+   <div class="chips"><span class="chip">🔥 ${S.streak}일째</span><span class="chip">⭐ ${S.stars}</span>${ses.adults?`<span class="chip">👑 새 어른 ${ses.adults}마리</span>`:''}</div>
+   <div class="card">
+     <h2>오늘 자란 친구 ${grown.length}마리</h2>
+     <div class="grid">${grown.map(w=>`<div class="cell"><div class="p">${petHTML(w,st(w).s)}</div>${esc(w.en)}<br><span class="note">${esc(w.ko)}</span></div>`).join('')||'<p class="note">오늘은 복습을 열심히 했어요!</p>'}</div>
+   </div>
+   <div class="row"><button class="main" data-act="nav" data-v="home">🏠 홈으로</button></div>`;
+  ses=null; view='done';
+}
+
+/* ───────── 도감 ───────── */
+let dexTab='animal';
+function renderDex(){
+  const all=allWords(), isls=(S.custom.length?[GOLD]:[]).concat(ISLANDS);
+  if(!isls.some(x=>x.id===dexTab)) dexTab=isls[0].id;
+  const isl=isls.find(x=>x.id===dexTab), ws=all.filter(w=>w.isl===isl);
+  const adult=ws.filter(w=>st(w).s>=5).length, seen=ws.filter(w=>st(w).s>=1).length;
+  app.innerHTML=`
+   <div class="topbar"><button class="small" data-act="nav" data-v="home">🏠</button><h2 style="margin:0;flex:1">📖 친구 도감</h2></div>
+   <div class="tabs">${isls.map(x=>`<button class="${x.id===dexTab?'on':''}" data-act="tab" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+   <div class="card">
+     <p class="note" style="margin-top:0">만난 친구 ${seen} / ${ws.length} · 어른 👑 ${adult}마리 · 친구를 누르면 단어를 읽어 줘요</p>
+     <div class="grid">${ws.map(w=>{const s=st(w).s; return s
+       ?`<button class="cell" data-act="peek" data-en="${esc(w.en)}"><div class="p">${petHTML(w,s)}</div>${esc(w.en)}</button>`
+       :`<div class="cell lock"><div class="p">❔</div>&nbsp;</div>`;}).join('')}</div>
+   </div><div id="modal"></div>`;
+}
+function peek(en){
+  const w=allWords().find(x=>x.en===en); if(!w) return; const r=st(w), d=r.due-today();
+  speakTarget=w.en; speakRewarded=true;
+  document.getElementById('modal').innerHTML=`<div class="modal" data-act="closeModal"><div class="card">
+    <div class="petbox">${petHTML(w,r.s)}</div><div class="emo">${w.emo||''}</div>
+    <div class="word">${esc(w.en)}</div><div class="mean">${esc(w.ko)}</div>
+    <p class="note">${STAGE[r.s]} · ${d<=0?'지금 배고파요':d+'일 뒤에 배고파져요'}</p>
+    <button class="spk" data-act="say">🔊</button>${speakBoxHTML()}
+    <div style="height:12px"></div><button data-act="closeModal" data-force="1" style="width:100%">닫기</button></div></div>`;
+  say(w.en);
+}
+
+/* ───────── 학원 단어 ───────── */
+function parseLines(text){
+  const out=[];
+  text.split(/\r?\n/).forEach(line=>{
+    const m=line.trim().match(/^([A-Za-z][A-Za-z' \-]*?)\s*[,\t:=\/–\-]?\s*([^A-Za-z\s,:=\/–\-].*)$/);
+    if(m){const en=m[1].trim().toLowerCase().replace(/\s+/g,' '), ko=m[2].trim(); if(en&&ko) out.push({en,ko});}
+  });
+  return out;
+}
+let customMsg='';
+function renderCustom(){
+  app.innerHTML=`
+   <div class="topbar"><button class="small" data-act="nav" data-v="home">🏠</button><h2 style="margin:0;flex:1">🌟 학원 단어 넣기</h2></div>
+   <div class="card">
+     <p class="note" style="margin-top:0">한 줄에 하나씩 <b>영어, 뜻</b> 순서로 적어요. 여기 넣은 단어는 황금 알이 되어 다른 단어보다 먼저 나와요.</p>
+     <textarea id="ta" placeholder="library, 도서관&#10;weather, 날씨&#10;hungry, 배고픈"></textarea>
+     <div style="height:10px"></div>
+     <button class="sec" style="width:100%" data-act="addCustom">황금 알로 넣기</button>
+     <div class="msg good">${esc(customMsg)}</div>
+   </div>
+   <div class="card"><h2>넣은 단어 ${S.custom.length}개</h2>
+     <div class="list">${S.custom.map((c,i)=>`<div class="item"><span><b>${esc(c.en)}</b> · ${esc(c.ko)}</span><button class="small" data-act="delCustom" data-i="${i}">지우기</button></div>`).join('')||'<p class="note">아직 없어요</p>'}</div>
+   </div>`;
+  customMsg='';
+}
+function addCustom(){
+  const list=parseLines(document.getElementById('ta').value); let add=0, upd=0;
+  list.forEach(x=>{const old=S.custom.find(c=>c.en===x.en); if(old){old.ko=x.ko; upd++;} else{S.custom.push(x); add++;}});
+  WORDS=null; save();
+  customMsg=list.length?`${add}개 넣었어요`+(upd?` · ${upd}개는 뜻을 고쳤어요`:''):'읽을 수 있는 줄이 없어요. "영어, 뜻" 모양으로 적어 주세요';
+  renderCustom();
+}
+
+/* ───────── 설정 · 부모 확인 ───────── */
+let resetArmed=false, backupMsg='';
+function renderSettings(){
+  const c=counts(), all=allWords();
+  const hard=all.filter(w=>st(w).wrong>0).sort((a,b)=>st(b).wrong-st(a).wrong).slice(0,10);
+  app.innerHTML=`
+   <div class="topbar"><button class="small" data-act="nav" data-v="home">🏠</button><h2 style="margin:0;flex:1">⚙️ 설정</h2></div>
+   <div class="card">
+     <div class="set"><span>하루에 받는 새 알</span><button class="small" data-act="npd" data-d="-1">−</button><b>${S.set.newPerDay}</b><button class="small" data-act="npd" data-d="1">＋</button></div>
+     <div class="set"><span>따라 말하기 연습</span><button class="small" data-act="tog" data-k="speak">${S.set.speak?'켜짐 ✅':'꺼짐'}</button></div>
+     <div class="set"><span>읽어 주는 빠르기</span><button class="small" data-act="tog" data-k="slow">${S.set.slow?'천천히 🐢':'보통 🐇'}</button></div>
+     <p class="note">${SR?'':'이 브라우저는 음성 인식을 지원하지 않아 따라 말하기가 "소리 내어 읽기" 안내로 바뀝니다. 크롬이나 사파리에서 열면 마이크로 확인해 줍니다.'}</p>
+   </div>
+   <div class="card"><h2>👨‍👩‍👧 부모 확인</h2>
+     <div class="stat"><div>만난 단어<b>${c.seen}</b></div><div>어른(다 외움)<b>${c.adult}</b></div><div>연속 출석<b>${S.streak}일</b></div><div>남은 단어<b>${c.fresh}</b></div></div>
+     <h2 style="font-size:18px">자주 틀리는 단어</h2>
+     <div class="list">${hard.map(w=>`<div class="item"><span><b>${esc(w.en)}</b> · ${esc(w.ko)}</span>${st(w).wrong}번</div>`).join('')||'<p class="note">아직 없어요</p>'}</div>
+   </div>
+   <div class="card"><h2>💾 기록 백업</h2>
+     <p class="note" style="margin-top:0">기록은 이 기기의 이 브라우저에만 저장됩니다. 기기를 바꾸기 전에 아래 글자를 복사해 두었다가, 새 기기에서 붙여넣고 "불러오기"를 누르세요.</p>
+     <textarea id="bk" style="min-height:90px;font-size:13px"></textarea>
+     <div style="height:10px"></div>
+     <div class="row"><button class="small" data-act="export">내보내기</button><button class="small" data-act="import">불러오기</button></div>
+     <div class="msg good" style="font-size:17px">${esc(backupMsg)}</div>
+     <div style="height:10px"></div>
+     <button class="ghost" data-act="reset">${resetArmed?'정말 지울까요? 한 번 더 누르면 모든 기록이 사라집니다':'처음부터 다시 하기'}</button>
+   </div>`;
+  backupMsg='';
+}
+
+/* ───────── 누르기 처리 ───────── */
+const ACT={
+  nav:b=>go(b.dataset.v),
+  start:()=>startSession(0),
+  more:()=>startSession(3),
+  quit:()=>{ses=null; go('home');},
+  say:()=>say(speakTarget),
+  mic:b=>micStart(b),
+  introNext:()=>{ses.done++; next();},
+  next:()=>next(),
+  ans:b=>answer(+b.dataset.i),
+  tab:b=>{dexTab=b.dataset.id; renderDex();},
+  peek:b=>peek(b.dataset.en),
+  closeModal:(b,e)=>{ if(b.dataset.force||e.target===b){stopRec(); document.getElementById('modal').innerHTML='';} },
+  addCustom:()=>addCustom(),
+  delCustom:b=>{S.custom.splice(+b.dataset.i,1); WORDS=null; save(); renderCustom();},
+  npd:b=>{S.set.newPerDay=Math.min(10,Math.max(3,S.set.newPerDay+ +b.dataset.d)); save(); renderSettings();},
+  tog:b=>{S.set[b.dataset.k]=!S.set[b.dataset.k]; save(); renderSettings();},
+  export:()=>{const ta=document.getElementById('bk'); ta.value=JSON.stringify(S); ta.focus(); ta.select();
+    try{navigator.clipboard.writeText(ta.value);}catch(e){} },
+  import:()=>{try{const d=JSON.parse(document.getElementById('bk').value); if(!d||typeof d.words!=='object') throw 0;
+      localStorage.setItem(KEY,JSON.stringify(d)); S=load(); WORDS=null; backupMsg='불러왔어요';}
+    catch(e){backupMsg='불러올 수 없는 글자예요. 내보내기 한 글자를 그대로 붙여넣어 주세요';} renderSettings();},
+  reset:()=>{ if(!resetArmed){resetArmed=true; renderSettings(); return;}
+    resetArmed=false; S=defaults(); WORDS=null; save(); go('home'); }
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;
+  if(b.dataset.act!=='reset') resetArmed=false;
+  ACT[b.dataset.act](b,e);
+});
+go('home');
+</script>
+</body>
+</html>

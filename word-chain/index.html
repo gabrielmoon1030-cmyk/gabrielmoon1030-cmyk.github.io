@@ -70,6 +70,11 @@
   #win.on { display: flex; }
   #win .cup { font-size: 34vmin; line-height: 1; animation: bob 1.2s ease-in-out infinite; }
   #win .msg { font-size: 9vmin; font-weight: 800; }
+  #winStars { font-size: 7vmin; font-weight: 800; }
+  .newbtn { border: 0; border-radius: 999px; padding: 4.5vmin 9vmin; font-size: 8vmin; font-weight: 800; font-family: inherit;
+    background: #ff7a59; color: #fff; box-shadow: 0 1.4vmin 0 #d9573a; transition: opacity .3s; }
+  .newbtn:disabled { opacity: .35; }
+  .newbtn:active { transform: translateY(1vmin); box-shadow: 0 .4vmin 0 #d9573a; }
   .conf { position: fixed; top: -10vh; font-size: 8vmin; animation: fall linear forwards; pointer-events: none; z-index: 6; }
 
   @keyframes bob { 50% { transform: translateY(-2.5vmin) rotate(-3deg); } }
@@ -124,7 +129,8 @@
 <div id="win">
   <div class="cup">🏆</div>
   <div class="msg" id="winMsg">네가 이겼어!</div>
-  <button class="bigbtn" id="retryBtn" aria-label="또 하기">🔄</button>
+  <div id="winStars"></div>
+  <button class="newbtn" id="retryBtn" disabled>🔄 새로 하기</button>
 </div>
 
 <script src="audio/times.js"></script>
@@ -193,6 +199,21 @@ RAW.trim().split(/\s+/).forEach(t => {
 });
 const WORDS = [...DICT.keys()];
 
+/* ===== 국어사전 명사 목록 (dict.txt · 표준국어대사전 표제어 26만 개) — 아이가 한 말은 여기 있어야 인정 ===== */
+let BIG = null, bigLoading = null;
+function loadBig() {
+  if (BIG) return null;
+  if (bigLoading) return bigLoading;
+  bigLoading = fetch('dict.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
+    const m = new Map();
+    t.split('\n').forEach(l => { if (l) m.set(l[0], ',' + l.slice(1) + ','); });
+    BIG = m;
+  }).catch(() => {}).then(() => { bigLoading = null; });
+  return bigLoading;
+}
+const inDict = w => DICT.has(w) || (BIG ? (BIG.get(w[0]) || '').includes(',' + w.slice(1) + ',') : false);
+loadBig();
+
 /* ===== 한글 도우미 ===== */
 const jong = ch => (ch.charCodeAt(0) - 0xAC00) % 28;
 const ro = ch => (jong(ch) === 0 || jong(ch) === 8) ? '로' : '으로';
@@ -224,7 +245,7 @@ const key = w => [...w].map(c => c.charCodeAt(0).toString(16)).join('-');
 const PHR = {
   intro: '나랑 끝말잇기 하자, 내가 먼저 할게!',
   praise1: '좋아!', praise2: '잘했어!', praise3: '우와, 멋지다!', praise4: '딩동댕!', praise5: '맞았어!', praise6: '대단해!',
-  used: '그건 아까 했던 말이야!', one: '두 글자가 넘는 말로 해 줘!', retry: '음, 다시 말해 줄래?',
+  used: '그건 아까 했던 말이야!', nodict: '음, 그건 사전에 없는 말이야!', one: '두 글자가 넘는 말로 해 줘!', retry: '음, 다시 말해 줄래?',
   hint: '그림을 보고 말해 봐!', swap: '이건 너무 어렵다, 다른 말로 바꿀게!',
   win: '우와, 네가 이겼어! 최고야!', lose: '어, 생각이 안 나. 내가 졌어!'
 };
@@ -422,6 +443,11 @@ function bearSwap() {
 
 // 아이가 말한 것 처리
 function onHeard(texts) {
+  const p = loadBig();                       // 사전을 아직 못 받았으면 받고 나서 판정
+  if (p) { setMic('talk'); el.status.textContent = '⏳'; p.then(() => { if (!S.over) judge(texts); }); return; }
+  judge(texts);
+}
+function judge(texts) {
   const need = S.need, cands = [];
   const add = w => { if (w && !cands.includes(w)) cands.push(w); };
   texts.forEach(t => {
@@ -435,20 +461,23 @@ function onHeard(texts) {
     if (toks.length > 1 && joined.length <= 6) add(joined);
   });
   const ok = cands.filter(w => w.length >= 2 && startsOK(w, need));
-  const fresh = ok.filter(w => !S.used.has(w));
+  const real = ok.filter(inDict);                               // 국어사전에 있는 말만
+  const fresh = real.filter(w => !S.used.has(w));
   if (fresh.length) return childWord(fresh.find(w => DICT.has(w)) || fresh[0]);
 
   S.fails++;
-  let msg;
-  if (ok.length) msg = [P('used')];
+  let msg, note = '';
+  if (real.length) { msg = [P('used')]; note = `"${real[0]}" 아까 했던 말`; }
+  else if (ok.length) { msg = [P('nodict')]; note = `"${ok[0]}" 사전에 없는 말`; }
   else if (cands.some(w => w.length === 1 && startsOK(w, need))) msg = [P('one')];
-  else if (cands.length) msg = [P('retry'), NS(need)];
+  else if (cands.length) { msg = [P('retry'), NS(need)]; note = `"${cands[0]}"`; }
   else msg = [P('retry')];
   if (S.fails >= TUNE.hintAfter) {
     if (!showHints()) return bearSwap();
     if (S.fails === TUNE.hintAfter) msg = [P('hint')];
   }
   say(msg, askChild);
+  el.status.textContent = note;            // 보호자가 볼 수 있게 들은 말을 잠깐 보여 준다
 }
 // 아무 말이 없을 때: 한 번은 조용히 더 기다리고, 그다음엔 그림 힌트
 function onSilence() {
@@ -471,6 +500,9 @@ function childWord(w) {
 function win(clip) {
   S.over = true; stopListen();
   $('winMsg').textContent = '네가 이겼어! 🎉';
+  $('winStars').textContent = '⭐ × ' + S.stars;
+  const rb = $('retryBtn'); rb.disabled = true;          // 잘못 눌러 바로 시작되지 않게 잠깐 잠근다
+  setTimeout(() => { rb.disabled = false; }, 2500);
   el.win.classList.add('on');
   const bits = ['🎉', '⭐', '🎈', '💛', '🌟', '🍭'];
   for (let i = 0; i < 28; i++) {

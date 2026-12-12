@@ -41,23 +41,33 @@
   #topBtns button { width: 50px; height: 50px; border-radius: 14px; border: 0; background: rgba(255,255,255,.8); font-size: 26px; padding: 0; }
   @media (max-width: 760px) { .card { width: 86px; font-size: 15px; } .card b { font-size: 34px; } button.big { font-size: 26px; padding: 10px 44px; } }
   @media (max-height: 460px) { .card { padding: 4px 0; } .card b { font-size: 30px; } #menu h2 { display: none; } button.big { font-size: 24px; padding: 8px 40px; } }
+  #tip { top: 52px; font-size: 20px; font-weight: 700; display: none; }
+  #stages { display: flex; justify-content: center; gap: 10px; pointer-events: auto; margin-bottom: 10px; }
+  .stage { font: inherit; font-size: 18px; font-weight: 700; padding: 8px 18px; border-radius: 30px; border: 4px solid transparent;
+    background: rgba(255,255,255,.85); color: #234; text-shadow: none; cursor: pointer; }
+  .stage.on { border-color: #ff8a00; background: #fff; }
+  button.big.green { background: #22b573; box-shadow: 0 7px 0 #15804f; }
+  #winBtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 0; }
+  @media (max-height: 460px) { .stage { font-size: 15px; padding: 4px 14px; } #stages { margin-bottom: 6px; } }
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 </head>
 <body>
 <div id="hud" class="ui"></div>
+<div id="tip" class="ui"></div>
 <div id="help" class="ui">이동 WASD · 방향키 &nbsp;|&nbsp; 점프 스페이스 &nbsp;|&nbsp; 시점 돌리기 Q · E 또는 마우스 드래그 &nbsp;|&nbsp; R 체크포인트로 돌아가기 &nbsp;|&nbsp; 친구 바꾸기 1~6</div>
 <div id="menu" class="ui">
-  <div><h1>동물 친구 바다 점프맵</h1><h2>함께 뛸 친구를 골라요 (← → 로 고르고 Enter)</h2></div>
+  <div><h1>동물 친구 바다 점프맵</h1><h2>친구는 ← →, 단계는 ↑ ↓ 로 고르고 Enter</h2></div>
   <div>
+    <div id="stages"></div>
     <div id="cards"></div>
     <button class="big" id="go">시작!</button>
   </div>
 </div>
 <div id="win" class="ui">
   <h1>🎉 도착! 🎉</h1><p id="winText"></p>
-  <div><button class="big" id="again">다시 하기</button><button class="big blue" id="change">친구 바꾸기</button></div>
+  <div id="winBtns"><button class="big green" id="next">다음 단계 ▶</button><button class="big" id="again">다시 하기</button><button class="big blue" id="change">처음 화면</button></div>
 </div>
 <div id="joy" class="touch"><div id="knob"></div></div>
 <button id="jumpBtn" class="touch">점프</button>
@@ -68,6 +78,7 @@
 import * as THREE from "three";
 
 /* ───────── 조절 값 ───────── */
+const BOUNCE = 15;                            // 해파리 트램펄린이 튕겨 올리는 힘 (높이 약 4.7)
 const MOVE = 6, JUMP = 9, GRAV = 24;          // 이동 속도, 점프 힘, 중력 → 점프 높이 약 1.7, 멀리뛰기 약 4.5
 const PR = 0.4, PH = 1.2;                     // 캐릭터 충돌 크기 (반폭, 높이) — 모든 동물 동일
 const ANIMALS = [
@@ -107,7 +118,7 @@ for (let i = 0; i < 40; i++) {
 const SEA = -5;
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), mat("#1787d4", { transparent: true, opacity: 0.9 }));
 sea.rotation.x = -Math.PI / 2; sea.position.y = SEA; scene.add(sea);
-box(scene, 700, 1, 700, "#0b4f8a", 0, SEA - 2, 0);
+const seabed = box(scene, 700, 1, 700, "#0b4f8a", 0, SEA - 2, 0);
 const foam = [];
 for (let i = 0; i < 60; i++) {
   const f = box(scene, 1.5 + Math.random() * 3, 0.06, 0.35, "#e8f7ff", (Math.random() - 0.5) * 90, SEA + 0.05, 25 - Math.random() * 190);
@@ -117,18 +128,25 @@ for (let i = 0; i < 60; i++) {
 /* ───────── 맵 ─────────
    y 는 발판 "윗면" 높이. 앞으로 가는 방향은 -z.
    step(틈, 가로, 세로, 옵션) : 앞 발판 끝에서 '틈'만큼 띄우고 새 발판을 놓음
-   옵션: sx(옆으로 이동) sy(높이 변화) move{axis,amp,speed} vanish check goal            */
+   옵션: sx(옆으로 이동) sy(높이 변화) move{axis,amp,speed} vanish check goal
+         ice(미끄러운 얼음) bounce(트램펄린) tip(체크포인트에서 보여 줄 도움말)
+   단계마다 STAGES 안의 build() 가 맵 하나. 새 단계는 STAGES 에 한 덩어리 더 넣으면 됨   */
 const objs = [], checks = [];
+const stageG = new THREE.Group(); scene.add(stageG);      // 지금 단계의 발판·장식이 모두 여기에 들어감
+let pole = "#8d6e63", stage = -1;
 function add(o) {
   o.h ??= 0.6; o.bx = o.x; o.by = o.y; o.bz = o.z; o.ddx = o.ddy = o.ddz = 0; o.solid = !o.kill; o.vs = "idle"; o.vt = 0;
-  const color = o.color || (o.kill ? (o.w > 2 ? "#c77dff" : "#ff4b2b") : o.goal ? "#ffd93b" : o.check ? "#ffffff" : o.vanish ? "#ffe66d" : o.move ? "#b08cff" : col);
-  o.mesh = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d),
-    mat(color, o.kill ? { emissive: o.w > 2 ? "#9d4edd" : "#ff2200", emissiveIntensity: 0.6 } : o.vanish ? { transparent: true } : {}));
-  o.mesh.position.set(o.x, o.y - o.h / 2, o.z); scene.add(o.mesh);
-  if (!o.kill && !o.move && !o.vanish) {            // 바다에 박힌 나무 기둥
-    const len = o.y - o.h - SEA + 1.5; box(o.mesh, 0.35, len, 0.35, "#8d6e63", 0, -o.h / 2 - len / 2, 0);
+  const color = o.color || (o.kill ? (o.w > 2 ? "#c77dff" : "#ff4b2b") : o.goal ? "#ffd93b" : o.check ? "#ffffff" : o.bounce ? "#ff5fa2" : o.vanish ? "#ffe66d" : o.move ? "#b08cff" : o.ice ? "#9be7ff" : col);
+  o.mesh = new THREE.Mesh(o.ball ? new THREE.SphereGeometry(o.w / 2, 14, 10) : new THREE.BoxGeometry(o.w, o.h, o.d),
+    mat(color, o.ball ? {} : o.kill ? { emissive: o.w > 2 ? "#9d4edd" : "#ff2200", emissiveIntensity: 0.6 } : o.vanish ? { transparent: true }
+      : o.bounce ? { emissive: "#ff2f8a", emissiveIntensity: 0.35 } : {}));
+  o.mesh.position.set(o.x, o.y - o.h / 2, o.z); stageG.add(o.mesh);
+  if (!o.kill && !o.move && !o.vanish && !o.bounce) {   // 바다에 박힌 기둥
+    const len = o.y - o.h - SEA + 1.5; box(o.mesh, 0.35, len, 0.35, pole, 0, -o.h / 2 - len / 2, 0);
   }
-  if (o.kill && o.w <= 2) {                         // 꽃게
+  if (o.bounce) for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]])   // 해파리 다리
+    box(o.mesh, 0.18, 0.9, 0.18, "#ffa6cf", sx * o.w * 0.3, -o.h / 2 - 0.45, sz * o.d * 0.3);
+  if (o.kill && o.w <= 2 && !o.ball) {              // 꽃게
     for (const sd of [1, -1]) { box(o.mesh, 0.12, 0.3, 0.12, "#ff4b2b", sd * 0.25, o.h / 2 + 0.15, 0); box(o.mesh, 0.16, 0.16, 0.16, "#222", sd * 0.25, o.h / 2 + 0.36, 0);
       box(o.mesh, 0.3, 0.3, 0.3, "#d62828", sd * (o.w / 2 + 0.15), 0.1, 0.25); }
   }
@@ -151,36 +169,79 @@ function step(gap, w, d, o = {}) {
 }
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 
-// 출발
-add({ x: 0, y: 0, z: 0, w: 6, d: 6 }); F = -3;
-// 1구역 — 모래섬: 기본 점프
-step(2, 3, 3); step(2, 3, 3, { sx: 2 }); step(2, 3, 3, { sx: -2 }); step(2.5, 3, 3, { sx: -2 });
-step(2.5, 2.5, 2.5, { sx: 2, sy: 0.6 }); step(2.5, 2.5, 2.5, { sx: 2, sy: 0.6 }); step(2.5, 2.5, 2.5, { sx: -2, sy: 0.6 });
-step(2, 5, 5, { check: true });
-// 2구역 — 움직이는 발판
-col = "#3ec6c0";
-step(2.5, 3, 3, { move: { axis: X, amp: 3, speed: 1.2 } });
-step(2.5, 3, 3);
-step(4, 3, 3, { move: { axis: Z, amp: 3, speed: 1 } });
-step(4, 3, 3);
-step(1.5, 1, 8);                                               // 외나무다리
-step(2, 3, 3, { sy: 2, move: { axis: Y, amp: 2, speed: 1 } }); // 엘리베이터
-step(2, 3, 3, { sy: 1.5 });
-step(2.5, 5, 5, { check: true });
-// 3구역 — 해파리 밭 징검다리, 사라지는 발판, 사라지는 계단, 꽃게
-col = "#ff8fa3";
-const lavaStart = F - 0.5;
-for (const sx of [0, 1.5, -1.5, -1.5, 1.5, 0]) step(1.8, 1.6, 1.6, { sx, color: "#6d5c54" });
-add({ kill: true, x: 0, y: cy - 0.3, z: (lavaStart + F - 1.3) / 2, w: 12, h: 0.4, d: lavaStart - (F - 1.3) });
-step(1.8, 3, 3);
-for (const sx of [1.5, -1.5, -1.5, 1.5]) step(2, 2.5, 2.5, { sx, vanish: true });
-step(2, 3, 3);
-for (let i = 0; i < 7; i++) step(1.2, 3, 1.8, { sy: 0.7, vanish: true, vanishT: 0.45 });   // 사라지는 계단 — 멈추면 빠져요!
-step(1.5, 4, 4, { sy: 0.4 });
-const run = step(2, 4, 12);
-[[4, 2, 0], [0, 2.4, 1.5], [-4, 2.9, 3]].forEach(([dz, speed, phase]) =>
-  add({ kill: true, x: cx, y: cy + 0.9, z: run.z + dz, w: 1, h: 0.9, d: 1, move: { axis: X, amp: 1.5, speed, phase } }));
-step(2.5, 6, 6, { goal: true });
+const STAGES = [
+  { name: "모래 바다", sky: "#8fd3ff", sea: "#1787d4", bed: "#0b4f8a", pole: "#8d6e63", col: "#f4d58d", tip: "", build() {
+    // 1구역 — 모래섬: 기본 점프
+    step(2, 3, 3); step(2, 3, 3, { sx: 2 }); step(2, 3, 3, { sx: -2 }); step(2.5, 3, 3, { sx: -2 });
+    step(2.5, 2.5, 2.5, { sx: 2, sy: 0.6 }); step(2.5, 2.5, 2.5, { sx: 2, sy: 0.6 }); step(2.5, 2.5, 2.5, { sx: -2, sy: 0.6 });
+    step(2, 5, 5, { check: true });
+    // 2구역 — 움직이는 발판
+    col = "#3ec6c0";
+    step(2.5, 3, 3, { move: { axis: X, amp: 3, speed: 1.2 } });
+    step(2.5, 3, 3);
+    step(4, 3, 3, { move: { axis: Z, amp: 3, speed: 1 } });
+    step(4, 3, 3);
+    step(1.5, 1, 8);                                               // 외나무다리
+    step(2, 3, 3, { sy: 2, move: { axis: Y, amp: 2, speed: 1 } }); // 엘리베이터
+    step(2, 3, 3, { sy: 1.5 });
+    step(2.5, 5, 5, { check: true });
+    // 3구역 — 해파리 밭 징검다리, 사라지는 발판, 사라지는 계단, 꽃게
+    col = "#ff8fa3";
+    const lavaStart = F - 0.5;
+    for (const sx of [0, 1.5, -1.5, -1.5, 1.5, 0]) step(1.8, 1.6, 1.6, { sx, color: "#6d5c54" });
+    add({ kill: true, x: 0, y: cy - 0.3, z: (lavaStart + F - 1.3) / 2, w: 12, h: 0.4, d: lavaStart - (F - 1.3) });
+    step(1.8, 3, 3);
+    for (const sx of [1.5, -1.5, -1.5, 1.5]) step(2, 2.5, 2.5, { sx, vanish: true });
+    step(2, 4, 4, { check: true, tip: "사라지는 계단! 멈추지 말고 한 번에 올라가요" });   // 계단 앞 리턴포인트
+    for (let i = 0; i < 7; i++) step(1.2, 3, 1.8, { sy: 0.7, vanish: true, vanishT: 0.45 });   // 사라지는 계단 — 멈추면 빠져요!
+    step(1.5, 4, 4, { sy: 0.4 });
+    const run = step(2, 4, 12);
+    [[4, 2, 0], [0, 2.4, 1.5], [-4, 2.9, 3]].forEach(([dz, speed, phase]) =>
+      add({ kill: true, x: cx, y: cy + 0.9, z: run.z + dz, w: 1, h: 0.9, d: 1, move: { axis: X, amp: 1.5, speed, phase } }));
+    step(2.5, 6, 6, { goal: true });
+  } },
+  { name: "얼음 바다", sky: "#7f8fe0", sea: "#2f6fc4", bed: "#17407f", pole: "#e6f6ff", col: "#dbe7ff",
+    tip: "하늘색 얼음 발판은 미끄러워요! 살살 움직여요", build() {
+    const B = { bounce: true };
+    for (let i = 0; i < 16; i++) {                                 // 멀리 떠 있는 빙산 (장식)
+      const r = 2 + Math.random() * 4, m = new THREE.Mesh(new THREE.ConeGeometry(r, r * 1.6, 5), mat("#eaf6ff"));
+      m.position.set((i % 2 ? 1 : -1) * (15 + Math.random() * 30), SEA + r * 0.6, 10 - Math.random() * 170); stageG.add(m);
+    }
+    // 1구역 — 미끄러운 얼음
+    step(2, 4, 4, { ice: true }); step(2.5, 4, 4, { sx: 2, ice: true }); step(2.5, 4, 4, { sx: -3, ice: true });
+    step(3, 3.5, 3.5, { sx: 2, sy: 0.5, ice: true });
+    step(1.5, 2, 9, { sx: -1, ice: true });                        // 얼음 외나무다리
+    step(2.5, 3.5, 3.5, { move: { axis: X, amp: 2.5, speed: 1 } });
+    step(2.5, 5, 5, { check: true, tip: "분홍 해파리 트램펄린! 밟으면 높이 튀어 올라요" });
+    // 2구역 — 해파리 트램펄린
+    col = "#93a8ff";
+    step(2.5, 3, 3, B); step(3, 3, 3, { sy: 3 });
+    step(2.5, 3, 3, B); step(3, 3, 3, { sy: 3, sx: 2 });
+    step(2.5, 3, 3, { sy: -1.5 });
+    step(3, 3, 3, B); step(4.5, 3, 3, B); step(4.5, 3, 3, B);      // 통통통 연속 트램펄린 — 앞으로 쭉 누르고 있으면 딱 맞아요
+    step(3, 5, 5, { sy: 2, check: true, tip: "움직이는 발판과 사라지는 발판을 지나가요" });
+    // 3구역 — 움직이는 발판, 사라지는 발판, 굴러오는 눈덩이
+    col = "#5eead4";
+    step(2.5, 3, 3, { move: { axis: X, amp: 3, speed: 1.4 } });
+    step(3.5, 3, 3, { move: { axis: Z, amp: 2.5, speed: 1.2 } });
+    step(3.5, 3, 3);
+    for (const sx of [2, -2, 2, -2]) step(2, 2.2, 2.2, { sx, vanish: true, vanishT: 0.55 });
+    step(2, 4, 4, { check: true, tip: "눈덩이가 굴러와요! 옆으로 피하거나 뛰어넘어요" });
+    const run = step(2, 5.4, 16);
+    [[-1.7, 0.8, 0], [0, 1.05, 2], [1.7, 0.65, 4]].forEach(([dx, speed, phase]) =>
+      add({ kill: true, ball: true, color: "#ffffff", x: cx + dx, y: cy + 1.2, z: run.z, w: 1.2, h: 1.2, d: 1.2, move: { axis: Z, amp: 6.5, speed, phase } }));
+    step(2.5, 3, 3, B);
+    step(3, 6, 6, { sy: 3, goal: true });                          // 마지막은 트램펄린으로 폴짝!
+  } },
+];
+function buildStage(n) {
+  stage = n; const S = STAGES[n];
+  stageG.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); stageG.clear();
+  objs.length = 0; checks.length = 0; col = S.col; F = 0; cx = 0; cy = 0; pole = S.pole;
+  scene.background.set(S.sky); scene.fog.color.set(S.sky); sea.material.color.set(S.sea); seabed.material.color.set(S.bed);
+  add({ x: 0, y: 0, z: 0, w: 6, d: 6 }); F = -3;                   // 출발
+  S.build();
+}
 
 // 발밑 그림자 (착지 위치를 알려 줌)
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35 }));
@@ -259,8 +320,23 @@ function buildAnimal(id) {
 /* ───────── 상태 ───────── */
 let state = "menu", sel = 0, animal = null;
 const model = new THREE.Group(); scene.add(model);
-const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: null, coyote: 0, buffer: 0, face: 0, moving: false };
+const p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ground: null, coyote: 0, buffer: 0, face: 0, moving: false, boost: false };
 let spawn = { x: 0, y: 0, z: 0 }, checkN = 0, deaths = 0, time = 0, tAll = 0;
+let cleared = []; try { cleared = JSON.parse(localStorage.getItem("jumpmap_cleared")) || []; } catch (e) {}
+let tipT = 0;
+function showTip(t) { tip.textContent = t; tipT = t ? 4 : 0; tip.style.display = t ? "block" : "none"; }
+function drawStages() {
+  const el = document.getElementById("stages"); el.innerHTML = "";
+  STAGES.forEach((S, i) => {
+    const b = document.createElement("button"); b.className = "stage" + (i === stage ? " on" : "");
+    b.textContent = `${i + 1}단계 ${S.name}${cleared[i] ? " ⭐" : ""}`; b.onclick = () => selectStage(i); el.append(b);
+  });
+}
+function selectStage(n) {
+  n = (n + STAGES.length) % STAGES.length;
+  if (n !== stage) { buildStage(n); p.ground = null; }
+  drawStages();
+}
 let yaw = 0, pitch = 0.42, camT = new THREE.Vector3(0, 1, 0);
 const keys = {}, joy = { x: 0, y: 0 };
 const TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -276,19 +352,19 @@ function setAnimal(i) {
   document.querySelectorAll(".card").forEach((c, k) => c.classList.toggle("on", k === sel));
 }
 function respawn() {
-  Object.assign(p, { x: spawn.x, y: spawn.y, z: spawn.z, vx: 0, vy: 0, vz: 0, ground: null, buffer: 0 });
+  Object.assign(p, { x: spawn.x, y: spawn.y, z: spawn.z, vx: 0, vy: 0, vz: 0, ground: null, buffer: 0, boost: false });
   for (const o of objs) if (o.vanish) { o.vs = "idle"; o.solid = true; o.mesh.visible = true; o.mesh.material.opacity = 1; }
 }
 function startGame() {
   try { ac ??= new AudioContext(); } catch (e) {}
   spawn = { x: 0, y: 0, z: 0 }; checkN = 0; deaths = 0; time = 0; yaw = 0; pitch = 0.42; p.face = Math.PI;
   for (const c of checks) { c.on = false; c.flag.material.color.set("#ff5a5f"); }
-  respawn(); state = "play";
+  respawn(); state = "play"; showTip(STAGES[stage].tip);
   menu.style.display = "none"; win.style.display = "none"; hud.style.display = "block"; help.style.display = TOUCH ? "none" : "block";
   showTouch(true);
 }
 function toMenu() {
-  state = "menu"; spawn = { x: 0, y: 0, z: 0 }; respawn(); yaw = 0;
+  state = "menu"; spawn = { x: 0, y: 0, z: 0 }; respawn(); yaw = 0; showTip(""); drawStages();
   menu.style.display = "flex"; win.style.display = "none"; hud.style.display = help.style.display = "none";
   showTouch(false);
 }
@@ -332,6 +408,7 @@ function updateObjs(dt) {
       } else if (o.vt > 2.5) { o.vs = "idle"; o.solid = true; o.mesh.visible = true; o.mesh.material.opacity = 1; }
     }
     if (o.star) o.star.rotation.y += dt * 2;
+    if (o.bounce) { o.sq = Math.max(0, (o.sq || 0) - dt); o.mesh.scale.y = 1 - o.sq * 2.5; }   // 밟으면 납작해졌다가 돌아옴
   }
 }
 
@@ -345,13 +422,13 @@ function physics(dt) {
   ix += joy.x; iz -= joy.y;
   const len = Math.max(1, Math.hypot(ix, iz)); ix /= len; iz /= len;
   const tx = (-Math.sin(yaw) * iz + Math.cos(yaw) * ix) * MOVE, tz = (-Math.cos(yaw) * iz - Math.sin(yaw) * ix) * MOVE;
-  const k = Math.min(1, (p.ground ? 14 : 7) * dt);
+  const k = Math.min(1, (p.ground ? (p.ground.ice ? 3 : 14) : 7) * dt);   // 얼음 위에서는 천천히 멈추고 천천히 출발
   p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
   p.moving = Math.hypot(ix, iz) > 0.1;
   if (p.moving) { let d = Math.atan2(tx, tz) - p.face; d = Math.atan2(Math.sin(d), Math.cos(d)); p.face += d * Math.min(1, 14 * dt); }
 
   p.coyote = p.ground ? 0.1 : p.coyote - dt; p.buffer -= dt;
-  if (p.buffer > 0 && p.coyote > 0) { p.vy = JUMP; p.buffer = 0; p.coyote = 0; p.ground = null; beep(500, 0.15, "square", 350); }
+  if (p.buffer > 0 && p.coyote > 0) { p.vy = JUMP; p.buffer = 0; p.coyote = 0; p.ground = null; p.boost = false; beep(500, 0.15, "square", 350); }
   p.vy = Math.max(-28, p.vy - GRAV * dt);
 
   p.x += p.vx * dt;
@@ -370,15 +447,23 @@ function physics(dt) {
     if (g.check && !g.on) {
       g.on = true; g.flag.material.color.set("#39d98a"); checkN = checks.filter(c => c.on).length;
       spawn = { x: g.bx, y: g.by, z: g.bz }; beep(660, 0.12); setTimeout(() => beep(990, 0.2), 120);
+      if (g.tip) showTip(g.tip);
     }
     if (g.goal) return finish();
+    if (g.bounce) {                                   // 트램펄린: 밟자마자 높이 튕김
+      p.vy = BOUNCE; p.ground = null; p.coyote = 0; p.buffer = 0; p.boost = true; g.sq = 0.18;
+      beep(300, 0.25, "sine", 600);
+    }
   }
   for (const o of objs) if (o.kill && hit(o, 0.08)) return die();
   if (p.y < SEA - 0.6) { beep(900, 0.25, "sine", -700); die(); }   // 풍덩
 }
 function finish() {
-  state = "win"; [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25), i * 130));
-  winText.innerHTML = `⏱ 걸린 시간 <b>${fmt(time)}</b> &nbsp; 💥 떨어진 횟수 <b>${deaths}</b>`;
+  state = "win"; showTip(""); cleared[stage] = true;
+  try { localStorage.setItem("jumpmap_cleared", JSON.stringify(cleared)); } catch (e) {}
+  document.getElementById("next").style.display = stage + 1 < STAGES.length ? "" : "none";
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.25), i * 130));
+  winText.innerHTML = `${stage + 1}단계 ${STAGES[stage].name} &nbsp; ⏱ 걸린 시간 <b>${fmt(time)}</b> &nbsp; 💥 떨어진 횟수 <b>${deaths}</b>`;
   win.style.display = "flex"; hud.style.display = help.style.display = "none"; showTouch(false);
 }
 
@@ -392,7 +477,8 @@ function frame(now) {
     yaw += ((keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0)) * 2.2 * dt;
     sub = Math.ceil(dt / (1 / 120));
     for (let i = 0; i < sub && state === "play"; i++) physics(dt / sub);
-    hud.textContent = `⏱ ${fmt(time)}   💥 ${deaths}   🚩 ${checkN}/${checks.length}`;
+    if (tipT > 0 && (tipT -= dt) <= 0) tip.style.display = "none";
+    hud.textContent = `${stage + 1}단계   ⏱ ${fmt(time)}   💥 ${deaths}   🚩 ${checkN}/${checks.length}`;
   } else if (state === "menu") p.face = Math.sin(tAll * 0.8) * 0.7;
 
   // 모델·애니메이션
@@ -423,7 +509,9 @@ function frame(now) {
 
 /* ───────── 입력·메뉴 ───────── */
 const $ = (id) => document.getElementById(id);
-const menu = $("menu"), win = $("win"), hud = $("hud"), help = $("help"), flash = $("flash"), winText = $("winText");
+const menu = $("menu"), win = $("win"), hud = $("hud"), help = $("help"), flash = $("flash"), winText = $("winText"), tip = $("tip");
+const nextStage = () => { selectStage(stage + 1); startGame(); };
+$("next").onclick = nextStage;
 ANIMALS.forEach((a, i) => {
   const c = document.createElement("div"); c.className = "card"; c.innerHTML = `<b>${a.emoji}</b>${a.name}`;
   c.onclick = () => setAnimal(i); $("cards").append(c);
@@ -434,10 +522,12 @@ addEventListener("keydown", (e) => {
   if (state === "menu") {
     if (e.code === "ArrowLeft" || e.code === "KeyA") setAnimal(sel - 1);
     else if (e.code === "ArrowRight" || e.code === "KeyD") setAnimal(sel + 1);
+    else if (e.code === "ArrowUp" || e.code === "KeyW") selectStage(stage - 1);
+    else if (e.code === "ArrowDown" || e.code === "KeyS") selectStage(stage + 1);
     else if ((e.code === "Enter" || e.code === "Space") && !e.repeat) startGame();
     return;
   }
-  if (state === "win") { if (e.code === "Enter" && !e.repeat) startGame(); return; }
+  if (state === "win") { if (e.code === "Enter" && !e.repeat) (stage + 1 < STAGES.length ? nextStage : startGame)(); return; }
   keys[e.code] = true;
   if (e.code === "Space" && !e.repeat) p.buffer = 0.13;
   if (e.code === "KeyR" && !e.repeat) respawn();
@@ -447,7 +537,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => {
   keys[e.code] = false;
-  if (e.code === "Space" && p.vy > 0) p.vy *= 0.5;      // 짧게 누르면 낮게 점프
+  if (e.code === "Space" && p.vy > 0 && !p.boost) p.vy *= 0.5;      // 짧게 누르면 낮게 점프
 });
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 let drag = null, dragId = -1;
@@ -474,12 +564,13 @@ addEventListener("pointermove", (e) => {
   j.addEventListener("pointermove", (e) => { if (e.pointerId === jid) setJoy(e); });
   j.addEventListener("pointerup", endJoy); j.addEventListener("pointercancel", endJoy);
   jb.addEventListener("pointerdown", (e) => { e.preventDefault(); p.buffer = 0.13; });
-  jb.addEventListener("pointerup", () => { if (p.vy > 0) p.vy *= 0.5; });
+  jb.addEventListener("pointerup", () => { if (p.vy > 0 && !p.boost) p.vy *= 0.5; });
   $("swapBtn").onclick = () => { setAnimal(sel + 1); beep(800, 0.1); };
   $("backBtn").onclick = respawn; $("homeBtn").onclick = toMenu;
   addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
+selectStage(0);
 setAnimal(0);
 requestAnimationFrame(frame);
 </script>
